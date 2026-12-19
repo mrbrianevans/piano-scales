@@ -1,6 +1,8 @@
 import { type ExerciseSpec, type Hands, notesPerBeat } from "./spec.ts";
 
 export const MIN_BPM = 40;
+/** Top of a standard metronome; faster passages use a smaller note value instead. */
+export const MAX_BPM = 208;
 
 /** Fastest note rate (notes per second) for the easiest configuration. */
 const BASE_MAX_NPS = 12;
@@ -25,7 +27,7 @@ export function maxBpm(
   spec: Omit<ExerciseSpec, "tempo">,
   subdivision: ExerciseSpec["tempo"]["subdivision"],
 ): number {
-  return Math.floor((maxNotesPerSecond(spec) * 60) / notesPerBeat(subdivision));
+  return Math.min(MAX_BPM, Math.floor((maxNotesPerSecond(spec) * 60) / notesPerBeat(subdivision)));
 }
 
 export function notesPerSecond(spec: ExerciseSpec): number {

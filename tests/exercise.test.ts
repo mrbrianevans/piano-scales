@@ -4,7 +4,7 @@ import { expectedDurationMs, expectedSteps, velocityAt } from "../src/exercise/e
 import { KEYBOARD_RANGE, layout, spanSemitones } from "../src/exercise/layout.ts";
 import { evaluateRules } from "../src/exercise/rules.ts";
 import type { ExerciseSpec } from "../src/exercise/spec.ts";
-import { maxBpm } from "../src/exercise/tempo.ts";
+import { MAX_BPM, maxBpm } from "../src/exercise/tempo.ts";
 
 const base: ExerciseSpec = {
   tonic: 0,
@@ -83,11 +83,15 @@ describe("rules", () => {
     expect(evaluateRules(s, ctx88).violations).toContain("swing-needs-pairs");
   });
 
+  test("metronome marking never exceeds the metronome", () => {
+    expect(maxBpm(spec({ hands: "right", octaves: 1 }), "quaver")).toBe(MAX_BPM);
+  });
+
   test("tempo ceiling drops with range and hands", () => {
-    const easy = maxBpm(spec({ hands: "right", octaves: 1 }), "quaver");
-    const hard = maxBpm(spec({ hands: "together", octaves: 4 }), "quaver");
+    const easy = maxBpm(spec({ hands: "right", octaves: 1 }), "semiquaver");
+    const hard = maxBpm(spec({ hands: "together", octaves: 4 }), "semiquaver");
     expect(hard).toBeLessThan(easy);
-    const tooFast = spec({ tempo: { bpm: easy + 40, subdivision: "quaver" } });
+    const tooFast = spec({ tempo: { bpm: easy + 40, subdivision: "semiquaver" } });
     expect(evaluateRules(tooFast, ctx88).violations).toContain("tempo-ceiling");
     const tooSlow = spec({ tempo: { bpm: 20, subdivision: "quaver" } });
     expect(evaluateRules(tooSlow, ctx88).violations).toContain("tempo-ceiling");

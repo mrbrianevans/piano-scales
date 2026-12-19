@@ -1,7 +1,6 @@
 import { render } from "preact";
-
-function App() {
-  return <h1>Piano Scales</h1>;
-}
+import { App } from "./app/App.tsx";
+import { init } from "./app/state.ts";
 
 render(<App />, document.getElementById("app")!);
+await init();
