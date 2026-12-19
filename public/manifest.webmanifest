@@ -1,0 +1,11 @@
+{
+  "name": "Piano Scales",
+  "short_name": "Scales",
+  "description": "Practise piano scales intelligently, offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#10161f",
+  "theme_color": "#1e2a3a",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
