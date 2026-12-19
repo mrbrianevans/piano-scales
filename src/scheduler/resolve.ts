@@ -54,7 +54,17 @@ export function resolveSlot(slot: Slot, baseline: Baseline, rt: Runtime): Choice
 
   const base = baseFor(slot, baseline, rt);
   const target = slot.role === "warmup" ? WARMUP_SUCCESS : MAINTENANCE_SUCCESS;
-  const tuned = tuneTempo(base, model, target, settings, bounds, sub);
+  let tuned = tuneTempo(base, model, target, settings, bounds, sub);
+  // A hard key can be out of reach even at the slowest tempo: ease hands, then range.
+  for (let i = 0; i < 4 && tuned.p < 0.85; i++) {
+    const eased = easeOnce(
+      { ...tuned.spec, tempo: { ...tuned.spec.tempo, bpm: 0 } },
+      settings,
+      bounds,
+    );
+    if (eased.spec.hands === tuned.spec.hands && eased.spec.octaves === tuned.spec.octaves) break;
+    tuned = tuneTempo(eased.spec, model, target, settings, bounds, sub);
+  }
 
   if (slot.role !== "variation" || !slot.variation) {
     return {
