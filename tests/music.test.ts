@@ -48,6 +48,8 @@ describe("scales", () => {
 
   test("chromatic has twelve notes", () => {
     expect(spelledScale(0, "chromatic")).toHaveLength(12);
+    expect(names(3, "chromatic").startsWith("E♭ E F G♭")).toBe(true);
+    expect(names(2, "chromatic").startsWith("D D♯ E F")).toBe(true);
   });
 
   test("names keys conventionally", () => {

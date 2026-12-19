@@ -1,6 +1,7 @@
 import {
   type PitchClass,
   type SpelledNote,
+  FLAT_NAMES,
   SHARP_NAMES,
   parseNote,
   pitchClassOf,
@@ -94,7 +95,10 @@ function runUp(start: number, offsets: readonly number[], octaves: number): numb
 export function spelledScale(pc: PitchClass, type: ScaleType): SpelledNote[] {
   const tonic = tonicSpelling(pc, type);
   const offsets = ASCENDING[type];
-  if (type === "chromatic")
-    return offsets.map((off) => parseNote(SHARP_NAMES[pitchClassOf(pc + off)]!));
+  if (type === "chromatic") {
+    // Follow the tonic: flats from a flat tonic, sharps otherwise.
+    const names = tonic.alter < 0 ? FLAT_NAMES : SHARP_NAMES;
+    return offsets.map((off) => parseNote(names[pitchClassOf(pc + off)]!));
+  }
   return offsets.map((off, i) => spellFromLetter(tonic.letter, i, pitchClassOf(pc + off)));
 }

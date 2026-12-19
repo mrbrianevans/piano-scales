@@ -1,6 +1,7 @@
 import iconUrl from "../../public/icons/icon.svg";
 import { History } from "./History.tsx";
 import { Practise } from "./Practise.tsx";
+import { updateReady } from "./pwa.ts";
 import { SettingsView } from "./SettingsView.tsx";
 import { ready, type View, view } from "./state.ts";
 
@@ -32,6 +33,14 @@ export function App() {
           ))}
         </nav>
       </header>
+      {updateReady.value && (
+        <div class="banner" role="status">
+          A new version is ready.
+          <button type="button" onClick={() => location.reload()}>
+            Reload
+          </button>
+        </div>
+      )}
       <main class="content">
         {!ready.value ? (
           <p class="loading">Loading…</p>

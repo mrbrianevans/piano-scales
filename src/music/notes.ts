@@ -79,6 +79,7 @@ export function spellFromLetter(from: Letter, steps: number, pc: PitchClass): Sp
 }
 
 export const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+export const FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
 
 /** Plain name for a MIDI number with sharps, e.g. 61 → "C#4". */
 export function midiName(midi: number): string {
