@@ -19,11 +19,12 @@ const spec: ExerciseSpec = {
 
 const attempt = (id: string, startedAt: number): Attempt => ({
   id,
+  sessionId: "s1",
   startedAt,
   spec,
-  source: "self",
+  source: "midi",
   notes: [],
-  scores: { overall: 0.85, selfRating: 3 },
+  scores: { overall: 0.85, success: true, confidence: 1, pitch: 1, tempo: 1 },
   scorerVersion: 1,
   keyboardSize: 88,
 });
@@ -61,10 +62,31 @@ describe("DexieRepository", () => {
     expect((await repo.getSettings())?.keyboardSize).toBe(61);
   });
 
-  test("replaces the skills cache", async () => {
-    await repo.replaceSkills([{ key: "x", estimate: 1, attempts: 1, lastPractised: 1 }]);
-    await repo.replaceSkills([{ key: "y", estimate: 2, attempts: 1, lastPractised: 2 }]);
-    expect((await repo.getSkills()).map((s) => s.key)).toEqual(["y"]);
+  test("replaces the derived cache and remembers what it was built from", async () => {
+    const row = (component: string) => ({
+      component,
+      value: 1,
+      uncertainty: 1,
+      attempts: 1,
+      lastUpdated: 1,
+    });
+    await repo.replaceCache([row("x")], [], { modelVersion: 1, attempts: 1 });
+    await repo.replaceCache([row("y")], [], { modelVersion: 1, attempts: 2 });
+    expect((await repo.getAbilities()).map((a) => a.component)).toEqual(["y"]);
+    expect((await repo.getCacheMeta())?.attempts).toBe(2);
+    await repo.clearAttempts();
+    expect(await repo.getAbilities()).toEqual([]);
+    expect(await repo.getCacheMeta()).toBeUndefined();
+  });
+
+  test("saves sessions", async () => {
+    await repo.saveSession({
+      id: "s1",
+      startedAt: 1,
+      kind: "practice",
+      config: DEFAULT_SETTINGS.session,
+    });
+    expect((await repo.getSessions()).map((s) => s.id)).toEqual(["s1"]);
   });
 });
 

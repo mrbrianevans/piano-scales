@@ -1,15 +1,15 @@
 import { Dexie, type EntityTable } from "dexie";
+import type { MemoryItem } from "../model/memory.ts";
 import type { Settings } from "../settings.ts";
-import type { Attempt, Repository, Skill } from "./types.ts";
+import type { AbilityRow, Attempt, CacheMeta, Repository, SessionRecord } from "./types.ts";
 
-interface SettingsRow {
-  id: "settings";
-  value: Settings;
-}
+type SettingsRow = { id: "settings"; value: Settings } | { id: "cache"; value: CacheMeta };
 
 class ScalesDb extends Dexie {
   attempts!: EntityTable<Attempt, "id">;
-  skills!: EntityTable<Skill, "key">;
+  sessions!: EntityTable<SessionRecord, "id">;
+  abilities!: EntityTable<AbilityRow, "component">;
+  memory!: EntityTable<MemoryItem, "key">;
   settings!: EntityTable<SettingsRow, "id">;
 
   constructor(name: string) {
@@ -19,6 +19,18 @@ class ScalesDb extends Dexie {
       skills: "key, lastPractised",
       settings: "id",
     });
+    // Version 2 drops self-rated attempts (nothing is saved unless the app listened)
+    // and replaces the skills cache with abilities and memory.
+    this.version(2)
+      .stores({
+        attempts: "id, sessionId, startedAt, source, scorerVersion",
+        sessions: "id, startedAt, kind",
+        abilities: "component",
+        memory: "key, lastPractised",
+        skills: null,
+        settings: "id",
+      })
+      .upgrade((tx) => tx.table("attempts").where("source").equals("self").delete());
   }
 }
 
@@ -47,25 +59,54 @@ export class DexieRepository implements Repository {
   }
 
   async clearAttempts(): Promise<void> {
-    await this.db.transaction("rw", this.db.attempts, this.db.skills, async () => {
-      await this.db.attempts.clear();
-      await this.db.skills.clear();
-    });
+    await this.db.transaction(
+      "rw",
+      [this.db.attempts, this.db.sessions, this.db.abilities, this.db.memory, this.db.settings],
+      async () => {
+        await this.db.attempts.clear();
+        await this.db.sessions.clear();
+        await this.db.abilities.clear();
+        await this.db.memory.clear();
+        await this.db.settings.delete("cache");
+      },
+    );
   }
 
-  getSkills(): Promise<Skill[]> {
-    return this.db.skills.toArray();
+  async saveSession(session: SessionRecord): Promise<void> {
+    await this.db.sessions.put(session);
   }
 
-  async replaceSkills(skills: Skill[]): Promise<void> {
-    await this.db.transaction("rw", this.db.skills, async () => {
-      await this.db.skills.clear();
-      await this.db.skills.bulkPut(skills);
+  getSessions(): Promise<SessionRecord[]> {
+    return this.db.sessions.orderBy("startedAt").toArray();
+  }
+
+  getAbilities(): Promise<AbilityRow[]> {
+    return this.db.abilities.toArray();
+  }
+
+  getMemory(): Promise<MemoryItem[]> {
+    return this.db.memory.toArray();
+  }
+
+  async getCacheMeta(): Promise<CacheMeta | undefined> {
+    const row = await this.db.settings.get("cache");
+    return row?.id === "cache" ? row.value : undefined;
+  }
+
+  async replaceCache(abilities: AbilityRow[], memory: MemoryItem[], meta: CacheMeta) {
+    const { db } = this;
+    await db.transaction("rw", [db.abilities, db.memory, db.settings], async () => {
+      await db.abilities.clear();
+      await db.abilities.bulkPut(abilities);
+      await db.memory.clear();
+      await db.memory.bulkPut(memory);
+      await db.settings.put({ id: "cache", value: meta });
     });
   }
 
   async getSettings(): Promise<Partial<Settings> | undefined> {
-    return (await this.db.settings.get("settings"))?.value;
+    const row = await this.db.settings.get("settings");
+    return row?.id === "settings" ? row.value : undefined;
   }
 
   async saveSettings(settings: Settings): Promise<void> {

@@ -13,6 +13,7 @@ import {
   RHYTHMS,
   type Rhythm,
   type Subdivision,
+  type ExerciseSpec,
 } from "./exercise/spec.ts";
 import { PITCH_CLASSES, type PitchClass } from "./music/notes.ts";
 import type { ScaleType } from "./music/scales.ts";
@@ -37,7 +38,8 @@ export const POOL_LABELS: Record<Pool, string> = {
 export type MinorForm = Extract<ScaleType, "naturalMinor" | "harmonicMinor" | "melodicMinor">;
 export const MINOR_FORMS: readonly MinorForm[] = ["naturalMinor", "harmonicMinor", "melodicMinor"];
 
-export type InputMethod = "self" | "midi" | "mic";
+/** How the app listens: not at all (unmarked practice), a MIDI keyboard, or the microphone. */
+export type Listening = "off" | "midi" | "mic";
 
 /** Maps microphone amplitude to MIDI-like velocity for one room and microphone. */
 export interface MicCalibration {
@@ -47,11 +49,44 @@ export interface MicCalibration {
   calibratedAt: number;
 }
 
-export interface Weights {
-  stretch: number;
-  review: number;
-  variety: number;
+export const ORDERS = ["random", "fifths", "fourths"] as const;
+export type Order = (typeof ORDERS)[number];
+
+export const KEY_SELECTIONS = ["all", "naturals", "custom"] as const;
+export type KeySelection = (typeof KEY_SELECTIONS)[number];
+
+/** Hard filters on what a session may contain. */
+export interface Limits {
+  noStaccato: boolean;
+  noSwing: boolean;
+  maxOctaves?: Octaves;
+  hands?: Hands;
+  tempoCap?: number;
+  dynamics?: Dynamics;
 }
+
+export interface SessionConfig {
+  length: { mode: "minutes" | "scales"; value: number };
+  order: Order;
+  /** Start of a circle order; when absent, the saved cursor is used. */
+  startKey?: PitchClass;
+  keys: KeySelection;
+  customKeys: PitchClass[];
+  limits: Limits;
+  /** 0 (maintain) to 1 (stretch): how many slots carry a variation. */
+  challenge: number;
+}
+
+export const DEFAULT_SESSION: SessionConfig = {
+  length: { mode: "minutes", value: 10 },
+  order: "random",
+  keys: "all",
+  customKeys: [],
+  limits: { noStaccato: false, noSwing: false },
+  challenge: 0.5,
+};
+
+export type PlacementStatus = "pending" | "running" | "done" | "skipped";
 
 export interface Settings {
   keyboardSize: KeyboardSize;
@@ -68,12 +103,19 @@ export interface Settings {
   hands: Hands[];
   dynamics: Dynamics[];
   subdivisions: Subdivision[];
-  weights: Weights;
-  /** Success probability the scheduler aims for. */
-  targetSuccess: number;
-  inputMethod: InputMethod;
+  /** Lowest tempo ever asked for, crotchet = this. */
+  minTempo: number;
+  /** Seconds between attempts, used for time estimates in unmarked mode. */
+  overheadSeconds: number;
+  /** Relative minors share the major's key signature; parallel minors share its tonic. */
+  minorMode: "relative" | "parallel";
+  session: SessionConfig;
+  /** Next position on the circle of fifths and of fourths. */
+  cursors: { fifths: number; fourths: number };
+  listening: Listening;
   audibleClick: boolean;
   countInBeats: number;
+  placement: { status: PlacementStatus; sessionId?: string; declared?: ExerciseSpec };
   micCalibration?: MicCalibration;
   midiInputId?: string;
 }
@@ -96,16 +138,30 @@ export const DEFAULT_SETTINGS: Settings = {
   hands: [...HANDS],
   dynamics: [...DYNAMICS],
   subdivisions: ["quaver", "semiquaver"],
-  weights: { stretch: 0.6, review: 0.3, variety: 0.1 },
-  targetSuccess: 0.82,
-  inputMethod: "self",
+  minTempo: 50,
+  overheadSeconds: 12,
+  minorMode: "relative",
+  session: DEFAULT_SESSION,
+  cursors: { fifths: 0, fourths: 0 },
+  listening: "off",
   audibleClick: false,
   countInBeats: 4,
+  placement: { status: "pending" },
 };
 
 /** Fills in any fields missing from stored settings, e.g. after an upgrade. */
 export function withDefaults(stored: Partial<Settings> | undefined): Settings {
-  return { ...DEFAULT_SETTINGS, ...stored };
+  const merged = { ...DEFAULT_SETTINGS, ...stored };
+  return {
+    ...merged,
+    session: {
+      ...DEFAULT_SESSION,
+      ...stored?.session,
+      limits: { ...DEFAULT_SESSION.limits, ...stored?.session?.limits },
+    },
+    cursors: { ...DEFAULT_SETTINGS.cursors, ...stored?.cursors },
+    placement: { ...DEFAULT_SETTINGS.placement, ...stored?.placement },
+  };
 }
 
 /** The scales the player has chosen to practise from. */

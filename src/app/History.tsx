@@ -5,7 +5,6 @@ import { REASON_LABELS } from "./ExerciseCard.tsx";
 import { attempts, clearHistory, deleteAttempt, downloadExport, importFile } from "./state.ts";
 
 const SOURCE_LABELS: Record<Attempt["source"], string> = {
-  self: "Self-rated",
   midi: "MIDI",
   mic: "Microphone",
 };

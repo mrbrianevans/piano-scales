@@ -16,12 +16,12 @@ import type { Reason } from "../storage/types.ts";
 import { Keyboard } from "./Keyboard.tsx";
 
 export const REASON_LABELS: Record<Reason, { label: string; hint: string }> = {
+  warmup: { label: "Warm-up", hint: "A comfortable one to start with" },
+  maintenance: { label: "Maintain", hint: "Keeping what you can already do sharp" },
   stretch: { label: "Stretch", hint: "A little beyond what is comfortable" },
-  review: { label: "Review", hint: "Keeping an older exercise familiar" },
-  variety: { label: "Variety", hint: "A key you have not played for a while" },
-  ease: { label: "Easing off", hint: "One thing made easier after a tough attempt" },
-  climb: { label: "Climbing back", hint: "Working back up to the full version" },
-  random: { label: "Random", hint: "Picked at random from your settings" },
+  variation: { label: "Variation", hint: "One thing changed from your usual" },
+  retry: { label: "Try again", hint: "One thing made easier after a tough attempt" },
+  placement: { label: "Finding your level", hint: "Failing is expected while finding your edge" },
 };
 
 interface Props {

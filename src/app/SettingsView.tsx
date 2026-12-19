@@ -17,17 +17,11 @@ import {
   RHYTHMS,
   SUBDIVISIONS,
 } from "../exercise/spec.ts";
-import { PITCH_CLASSES, type PitchClass, spelledName } from "../music/notes.ts";
+import { PITCH_CLASSES, spelledName } from "../music/notes.ts";
 import { SCALE_TYPES, SCALE_TYPE_LABELS, tonicSpelling } from "../music/scales.ts";
-import {
-  MINOR_FORMS,
-  POOLS,
-  POOL_LABELS,
-  type ScaleRef,
-  type Settings,
-  type Weights,
-} from "../settings.ts";
-import { nextExercise, settings, updateSettings } from "./state.ts";
+import { MINOR_FORMS, POOLS, POOL_LABELS, type ScaleRef, type Settings } from "../settings.ts";
+import { keyName } from "./labels.ts";
+import { settings, updateSettings } from "./state.ts";
 
 interface GroupProps<T extends string | number> {
   legend: string;
@@ -65,19 +59,13 @@ function CheckboxGroup<T extends string | number>(props: GroupProps<T>) {
   );
 }
 
-function keyName(pc: PitchClass): string {
-  return spelledName(tonicSpelling(pc, "major"));
-}
-
 const refId = (r: ScaleRef) => `${r.tonic}:${r.scaleType}`;
 
 export function SettingsView() {
   const s = settings.value;
   const save = async (patch: Partial<Settings>) => {
     await updateSettings(patch);
-    nextExercise();
   };
-  const setWeight = (k: keyof Weights, v: number) => save({ weights: { ...s.weights, [k]: v } });
   const allRefs = SCALE_TYPES.flatMap((scaleType) =>
     PITCH_CLASSES.map((tonic): ScaleRef => ({ tonic, scaleType })),
   );
@@ -223,35 +211,52 @@ export function SettingsView() {
       </section>
 
       <section class="card">
-        <h2>Scheduler</h2>
+        <h2>Practice</h2>
         <label class="field">
-          <span>Target success rate: {Math.round(s.targetSuccess * 100)}%</span>
+          <span>Lowest tempo (crotchet =)</span>
           <input
-            type="range"
-            min={0.6}
-            max={0.95}
-            step={0.01}
-            value={s.targetSuccess}
+            type="number"
+            min={40}
+            max={120}
+            value={s.minTempo}
             onChange={(e) =>
-              save({ targetSuccess: Number((e.currentTarget as HTMLInputElement).value) })
+              save({
+                minTempo: Math.max(40, Number((e.currentTarget as HTMLInputElement).value) || 50),
+              })
             }
           />
         </label>
-        {(["stretch", "review", "variety"] as const).map((k) => (
-          <label key={k} class="field">
-            <span>
-              {k[0]!.toUpperCase() + k.slice(1)} weight: {Math.round(s.weights[k] * 100)}
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={s.weights[k]}
-              onChange={(e) => setWeight(k, Number((e.currentTarget as HTMLInputElement).value))}
-            />
-          </label>
-        ))}
+        <label class="field">
+          <span>Seconds between attempts (for time estimates)</span>
+          <input
+            type="number"
+            min={0}
+            max={120}
+            value={s.overheadSeconds}
+            onChange={(e) =>
+              save({
+                overheadSeconds: Math.max(
+                  0,
+                  Number((e.currentTarget as HTMLInputElement).value) || 0,
+                ),
+              })
+            }
+          />
+        </label>
+        <label class="field">
+          <span>Minors in circle orders</span>
+          <select
+            value={s.minorMode}
+            onChange={(e) =>
+              save({
+                minorMode: (e.currentTarget as HTMLSelectElement).value as Settings["minorMode"],
+              })
+            }
+          >
+            <option value="relative">Relative minors (same key signature)</option>
+            <option value="parallel">Parallel minors (same tonic)</option>
+          </select>
+        </label>
       </section>
     </>
   );

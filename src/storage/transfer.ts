@@ -1,24 +1,26 @@
 import { type Settings, withDefaults } from "../settings.ts";
-import type { Attempt, Repository } from "./types.ts";
+import type { Attempt, Repository, SessionRecord } from "./types.ts";
 
 export const EXPORT_FORMAT = "piano-scales-export";
-export const EXPORT_VERSION = 1;
+export const EXPORT_VERSION = 2;
 
 export interface ExportFile {
   format: typeof EXPORT_FORMAT;
   version: number;
   exportedAt: number;
   settings: Settings;
+  sessions: SessionRecord[];
   attempts: Attempt[];
 }
 
-/** Everything needed to restore the app elsewhere. Skills are derived, so they are left out. */
+/** Everything needed to restore the app elsewhere. Abilities and memory are derived, so they are left out. */
 export async function exportData(repo: Repository, now = Date.now()): Promise<ExportFile> {
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
     exportedAt: now,
     settings: withDefaults(await repo.getSettings()),
+    sessions: await repo.getSessions(),
     attempts: await repo.getAttempts(),
   };
 }
@@ -49,7 +51,12 @@ export function parseExport(text: string): ExportFile {
   if (!Array.isArray(data.attempts) || !data.attempts.every(isAttempt)) {
     throw new Error("The export file's attempts are malformed.");
   }
-  return data as ExportFile;
+  // Version 1 exports held self-rated attempts, which are no longer a thing.
+  const attempts = (data.attempts as (Attempt | { source: string })[]).filter(
+    (a) => a.source !== "self",
+  ) as Attempt[];
+  for (const a of attempts) a.sessionId ??= "imported";
+  return { ...data, sessions: data.sessions ?? [], attempts } as ExportFile;
 }
 
 /**
@@ -63,6 +70,7 @@ export async function importData(
 ): Promise<ImportResult> {
   const existing = new Set((await repo.getAttempts()).map((a) => a.id));
   const updated = file.attempts.filter((a) => existing.has(a.id)).length;
+  for (const session of file.sessions) await repo.saveSession(session);
   await repo.saveAttempts(file.attempts);
   if (options.replaceSettings) await repo.saveSettings(withDefaults(file.settings));
   return { added: file.attempts.length - updated, updated };

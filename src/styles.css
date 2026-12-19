@@ -235,11 +235,6 @@ button.small {
   color: var(--accent);
 }
 
-.reason-ease,
-.reason-climb {
-  color: var(--lh);
-}
-
 .tempo {
   display: flex;
   align-items: baseline;
@@ -360,39 +355,28 @@ button.small {
   background: var(--both);
 }
 
-/* Self-rating */
+/* Session */
 
-.ratings {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 0.5rem;
+.progress progress {
+  width: 100%;
 }
 
-.rating {
-  flex-direction: column;
-  align-items: start;
-  text-align: left;
-  background: var(--surface-2);
-  color: var(--text);
-  border: 1px solid var(--border);
-  padding: 0.7rem 0.8rem;
+.warn {
+  color: var(--poor);
 }
 
-.rating small {
-  color: var(--muted);
+.reason-warmup,
+.reason-maintenance {
+  color: var(--good);
 }
 
-.rating-1 {
-  border-left: 4px solid var(--poor);
+.reason-variation {
+  color: var(--accent);
 }
 
-.rating-2 {
-  border-left: 4px solid var(--fair);
-}
-
-.rating-3,
-.rating-4 {
-  border-left: 4px solid var(--good);
+.reason-retry,
+.reason-placement {
+  color: var(--lh);
 }
 
 /* History */
