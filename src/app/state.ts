@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import { type Derived, cacheMatches, derive, fromRows, metaFor, toRows } from "../model/build.ts";
+import { rescoreStale } from "../scoring/rescore.ts";
 import { type Settings, withDefaults } from "../settings.ts";
 import { DexieRepository } from "../storage/dexie.ts";
 import { exportData, importData, type ImportResult, parseExport } from "../storage/transfer.ts";
@@ -20,8 +21,13 @@ export const error = signal<string | undefined>(undefined);
 export async function init(): Promise<void> {
   settings.value = withDefaults(await repo.getSettings());
   attempts.value = await repo.getAttempts();
+  const stale = rescoreStale(attempts.value);
+  if (stale.length) {
+    await repo.saveAttempts(stale);
+    attempts.value = await repo.getAttempts();
+  }
   const meta = await repo.getCacheMeta();
-  if (cacheMatches(meta, attempts.value) && !settings.value.placement.declared) {
+  if (!stale.length && cacheMatches(meta, attempts.value) && !settings.value.placement.declared) {
     derived.value = fromRows(await repo.getAbilities(), await repo.getMemory());
   } else {
     await rebuild();

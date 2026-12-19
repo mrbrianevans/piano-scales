@@ -8,6 +8,7 @@ import {
   describeScale,
   octavesLabel,
 } from "../exercise/describe.ts";
+import { expectedSteps } from "../exercise/expected.ts";
 import { layout } from "../exercise/layout.ts";
 import type { ExerciseSpec, KeyboardSize } from "../exercise/spec.ts";
 import { spelledName } from "../music/notes.ts";
@@ -34,6 +35,9 @@ interface Props {
 
 export function ExerciseCard({ spec, keyboardSize, reason, predicted, active }: Props) {
   const parts = layout(spec, keyboardSize);
+  const stepsJson = parts
+    ? JSON.stringify(expectedSteps(spec, keyboardSize).map((s) => [s.beat, s.pitches]))
+    : undefined;
   const notes = spelledScale(spec.tonic, spec.scaleType).map(spelledName).join(" ");
   const facts: [string, string][] = [
     ["Range", octavesLabel(spec.octaves)],
@@ -44,7 +48,7 @@ export function ExerciseCard({ spec, keyboardSize, reason, predicted, active }: 
     ["Dynamics", DYNAMICS_LABELS[spec.dynamics]],
   ];
   return (
-    <section class="card exercise" aria-live="polite">
+    <section class="card exercise" aria-live="polite" data-steps={stepsJson}>
       <header class="exercise-head">
         <div>
           <h2 class="scale-name">{describeScale(spec)}</h2>

@@ -13,6 +13,8 @@ import {
   type SessionConfig,
 } from "../settings.ts";
 import { ExerciseCard } from "./ExerciseCard.tsx";
+import { Listener } from "./Listener.tsx";
+import { ListeningSetup } from "./ListeningSetup.tsx";
 import { keyName } from "./labels.ts";
 import { endSession, isSuspect, next, previewCount, running, startSession } from "./session.ts";
 import { attempts, error, settings, view } from "./state.ts";
@@ -268,6 +270,7 @@ function StartScreen() {
           />
         </label>
 
+        <ListeningSetup />
         <p class="note">
           {settings.value.listening === "off"
             ? "Not listening: exercises are shown to practise, but nothing is scored or saved."
@@ -327,26 +330,32 @@ function RunScreen() {
           setup, so these results count for less. Consider a break.
         </p>
       )}
-      <section class="card">
-        <div class="row">
-          <button type="button" onClick={next}>
-            Next
-          </button>
-          <button type="button" class="ghost" onClick={endSession}>
-            End session
-          </button>
-        </div>
-        {!run.plan.scored && (
-          <label class="toggle">
-            <input
-              type="checkbox"
-              checked={autoAdvance.value}
-              onChange={(e) => (autoAdvance.value = (e.currentTarget as HTMLInputElement).checked)}
-            />
-            Move on automatically after the estimated time
-          </label>
-        )}
-      </section>
+      {run.plan.scored ? (
+        <Listener />
+      ) : (
+        <section class="card">
+          <div class="row">
+            <button type="button" onClick={next}>
+              Next
+            </button>
+            <button type="button" class="ghost" onClick={endSession}>
+              End session
+            </button>
+          </div>
+          {!run.plan.scored && (
+            <label class="toggle">
+              <input
+                type="checkbox"
+                checked={autoAdvance.value}
+                onChange={(e) =>
+                  (autoAdvance.value = (e.currentTarget as HTMLInputElement).checked)
+                }
+              />
+              Move on automatically after the estimated time
+            </label>
+          )}
+        </section>
+      )}
     </>
   );
 }
