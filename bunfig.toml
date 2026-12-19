@@ -1,3 +1,7 @@
 [fmt]
 printWidth = 100
-# semi = false
+
+
+[test]
+# Dexie reads the IndexedDB globals when it loads, so install the fake first.
+preload = ["fake-indexeddb/auto"]
