@@ -1,7 +1,14 @@
 import { Dexie, type EntityTable } from "dexie";
 import type { MemoryItem } from "../model/memory.ts";
 import type { Settings } from "../settings.ts";
-import type { AbilityRow, Attempt, CacheMeta, Repository, SessionRecord } from "./types.ts";
+import type {
+  AbilityRow,
+  Attempt,
+  CacheMeta,
+  RecordingRow,
+  Repository,
+  SessionRecord,
+} from "./types.ts";
 
 type SettingsRow = { id: "settings"; value: Settings } | { id: "cache"; value: CacheMeta };
 
@@ -11,6 +18,7 @@ class ScalesDb extends Dexie {
   abilities!: EntityTable<AbilityRow, "component">;
   memory!: EntityTable<MemoryItem, "key">;
   settings!: EntityTable<SettingsRow, "id">;
+  recordings!: EntityTable<RecordingRow, "attemptId">;
 
   constructor(name: string) {
     super(name);
@@ -31,6 +39,8 @@ class ScalesDb extends Dexie {
         settings: "id",
       })
       .upgrade((tx) => tx.table("attempts").where("source").equals("self").delete());
+    // Version 3 adds opt-in recordings of microphone attempts.
+    this.version(3).stores({ recordings: "attemptId, createdAt" });
   }
 }
 
@@ -55,15 +65,26 @@ export class DexieRepository implements Repository {
   }
 
   async deleteAttempt(id: string): Promise<void> {
-    await this.db.attempts.delete(id);
+    await this.db.transaction("rw", [this.db.attempts, this.db.recordings], async () => {
+      await this.db.attempts.delete(id);
+      await this.db.recordings.delete(id);
+    });
   }
 
   async clearAttempts(): Promise<void> {
     await this.db.transaction(
       "rw",
-      [this.db.attempts, this.db.sessions, this.db.abilities, this.db.memory, this.db.settings],
+      [
+        this.db.attempts,
+        this.db.sessions,
+        this.db.abilities,
+        this.db.memory,
+        this.db.settings,
+        this.db.recordings,
+      ],
       async () => {
         await this.db.attempts.clear();
+        await this.db.recordings.clear();
         await this.db.sessions.clear();
         await this.db.abilities.clear();
         await this.db.memory.clear();
@@ -102,6 +123,22 @@ export class DexieRepository implements Repository {
       await db.memory.bulkPut(memory);
       await db.settings.put({ id: "cache", value: meta });
     });
+  }
+
+  async saveRecording(recording: RecordingRow): Promise<void> {
+    await this.db.recordings.put(recording);
+  }
+
+  getRecording(attemptId: string): Promise<RecordingRow | undefined> {
+    return this.db.recordings.get(attemptId);
+  }
+
+  async recordingIds(): Promise<string[]> {
+    return (await this.db.recordings.orderBy("createdAt").primaryKeys()) as string[];
+  }
+
+  async deleteRecordings(attemptIds: string[]): Promise<void> {
+    await this.db.recordings.bulkDelete(attemptIds);
   }
 
   async getSettings(): Promise<Partial<Settings> | undefined> {

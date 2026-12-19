@@ -45,6 +45,20 @@ export async function rebuild(): Promise<void> {
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {
   settings.value = { ...settings.value, ...patch };
   await repo.saveSettings(settings.value);
+  if (patch.keepRecordings !== undefined) await pruneRecordings();
+}
+
+/** Keeps a microphone recording if the player opted in, dropping the oldest beyond the limit. */
+export async function keepRecording(attemptId: string, blob: Blob): Promise<void> {
+  if (settings.value.keepRecordings <= 0) return;
+  await repo.saveRecording({ attemptId, createdAt: Date.now(), blob });
+  await pruneRecordings();
+}
+
+export async function pruneRecordings(): Promise<void> {
+  const ids = await repo.recordingIds();
+  const extra = ids.length - Math.max(0, settings.value.keepRecordings);
+  if (extra > 0) await repo.deleteRecordings(ids.slice(0, extra));
 }
 
 export async function saveSession(session: SessionRecord): Promise<void> {

@@ -1,10 +1,11 @@
 import { useSignal } from "@preact/signals";
 import { useEffect, useMemo } from "preact/hooks";
-import { DYNAMICS_LABELS, HANDS_LABELS } from "../exercise/describe.ts";
+import { DYNAMICS_LABELS, HANDS_LABELS, describeSpec } from "../exercise/describe.ts";
 import { expectedDurationMs } from "../exercise/expected.ts";
 import { DYNAMICS, HANDS, OCTAVES } from "../exercise/spec.ts";
 import { PITCH_CLASSES, type PitchClass } from "../music/notes.ts";
 import { CIRCLE_OF_FIFTHS, CIRCLE_OF_FOURTHS } from "../scheduler/deck.ts";
+import { STAGE_LABELS, remainingEstimate } from "../scheduler/placement.ts";
 import {
   KEY_SELECTIONS,
   type Limits,
@@ -15,9 +16,10 @@ import {
 import { ExerciseCard } from "./ExerciseCard.tsx";
 import { Listener } from "./Listener.tsx";
 import { ListeningSetup } from "./ListeningSetup.tsx";
+import { PlacementCard } from "./Placement.tsx";
 import { keyName } from "./labels.ts";
 import { endSession, isSuspect, next, previewCount, running, startSession } from "./session.ts";
-import { attempts, error, settings, view } from "./state.ts";
+import { attempts, error, settings, updateSettings, view } from "./state.ts";
 
 const ORDER_LABELS: Record<Order, string> = {
   random: "Random",
@@ -47,10 +49,46 @@ function StartScreen() {
   const circle = c.order === "fourths" ? CIRCLE_OF_FOURTHS : CIRCLE_OF_FIFTHS;
   const cursor = settings.value.cursors[c.order === "fourths" ? "fourths" : "fifths"];
 
+  const status = settings.value.placement.status;
+  const presets = settings.value.presets;
+  const savePreset = async () => {
+    const name = prompt("Name this preset", `Preset ${presets.length + 1}`)?.trim();
+    if (!name) return;
+    const others = presets.filter((p) => p.name !== name);
+    await updateSettings({ presets: [...others, { name, config: c }] });
+  };
+  const deletePreset = async (name: string) => {
+    await updateSettings({ presets: presets.filter((p) => p.name !== name) });
+  };
+
   return (
     <>
+      {(status === "pending" || status === "running") && <PlacementCard />}
       <section class="card">
         <h2>Start a session</h2>
+        <fieldset class="group">
+          <legend>Presets</legend>
+          <div class="chips">
+            {presets.map((p) => (
+              <span key={p.name} class="preset">
+                <button type="button" class="ghost small" onClick={() => (config.value = p.config)}>
+                  {p.name}
+                </button>
+                <button
+                  type="button"
+                  class="ghost small"
+                  aria-label={`Delete preset ${p.name}`}
+                  onClick={() => deletePreset(p.name)}
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+            <button type="button" class="ghost small" onClick={savePreset}>
+              Save these options…
+            </button>
+          </div>
+        </fieldset>
         <fieldset class="group">
           <legend>Length</legend>
           <div class="row">
@@ -306,16 +344,32 @@ function RunScreen() {
     return () => clearTimeout(timer);
   }, [run.index, autoAdvance.value, choice]);
 
+  const placing = run.placement;
   return (
     <>
       <section class="card progress">
-        <p>
-          <strong>
-            Scale {Math.min(run.index + 1, slots)} of {slots}
-          </strong>
-          {!run.plan.scored && <span class="badge"> Not scoring</span>}
-        </p>
-        <progress value={run.index} max={slots} />
+        {placing ? (
+          <>
+            <p>
+              <strong>Finding your level</strong> · {STAGE_LABELS[placing.stage]} · attempt{" "}
+              {placing.attempts + 1}
+            </p>
+            <progress
+              value={placing.attempts}
+              max={placing.attempts + remainingEstimate(placing)}
+            />
+          </>
+        ) : (
+          <>
+            <p>
+              <strong>
+                Scale {Math.min(run.index + 1, slots)} of {slots}
+              </strong>
+              {!run.plan.scored && <span class="badge"> Not scoring</span>}
+            </p>
+            <progress value={run.index} max={slots} />
+          </>
+        )}
       </section>
       <ExerciseCard
         spec={choice.spec}
@@ -364,6 +418,25 @@ function Summary() {
   const run = running.value!;
   const done = run.results.length;
   const passed = run.results.filter((r) => r.success).length;
+  if (run.placement) {
+    return (
+      <section class="card">
+        <h2>Level found</h2>
+        <p>
+          After {run.placement.attempts} {run.placement.attempts === 1 ? "try" : "tries"}, a
+          comfortable starting point is: <strong>{describeSpec(run.placement.level)}</strong>.
+        </p>
+        <p class="note">
+          This keeps being refined as you practise. You can find your level again from Settings.
+        </p>
+        <div class="row">
+          <button type="button" onClick={endSession}>
+            Start practising
+          </button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section class="card">
       <h2>Session finished</h2>

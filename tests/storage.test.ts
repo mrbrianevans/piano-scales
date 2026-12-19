@@ -88,6 +88,19 @@ describe("DexieRepository", () => {
     });
     expect((await repo.getSessions()).map((s) => s.id)).toEqual(["s1"]);
   });
+
+  test("keeps recordings oldest first and drops them with their attempt", async () => {
+    const blob = new Blob(["x"], { type: "audio/webm" });
+    await repo.saveAttempts([attempt("a", 1), attempt("b", 2)]);
+    await repo.saveRecording({ attemptId: "b", createdAt: 20, blob });
+    await repo.saveRecording({ attemptId: "a", createdAt: 10, blob });
+    expect(await repo.recordingIds()).toEqual(["a", "b"]);
+    expect((await repo.getRecording("a"))?.createdAt).toBe(10);
+    await repo.deleteAttempt("a");
+    expect(await repo.recordingIds()).toEqual(["b"]);
+    await repo.deleteRecordings(["b"]);
+    expect(await repo.recordingIds()).toEqual([]);
+  });
 });
 
 describe("export and import", () => {

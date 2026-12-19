@@ -545,3 +545,45 @@ select {
   background: var(--accent);
   border-color: var(--accent);
 }
+
+meter.level {
+  width: 100%;
+  max-width: 18rem;
+  height: 0.6rem;
+}
+
+.calibration {
+  margin-top: 0.6rem;
+  padding: 0.8rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.calibration .note:first-child {
+  margin-top: 0;
+}
+
+/* Presets */
+
+.preset {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.preset button {
+  border: none;
+}
+
+/* Placement */
+
+.card.placement {
+  border-left: 4px solid var(--accent);
+}
+
+audio.playback {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  margin-top: 0.4rem;
+}

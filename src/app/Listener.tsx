@@ -1,15 +1,19 @@
 import { useSignal } from "@preact/signals";
-import { useEffect } from "preact/hooks";
-import { expectedSteps } from "../exercise/expected.ts";
+import { useEffect, useRef } from "preact/hooks";
+import { expectedDurationMs, expectedSteps } from "../exercise/expected.ts";
+import { type Capture, capture, sharedMic, transcribe } from "../input/mic.ts";
 import { countIn } from "../input/metronome.ts";
 import { recordMidi } from "../input/midi.ts";
 import { NoteRecorder, isComplete } from "../input/recorder.ts";
 import { scoreAttempt } from "../scoring/score.ts";
-import type { Scores } from "../storage/types.ts";
-import { endSession, next, recordScored, running } from "./session.ts";
-import { settings } from "./state.ts";
+import type { PlayedNote, Scores } from "../storage/types.ts";
+import { endSession, next, recordScored, running, skip } from "./session.ts";
+import { keepRecording, settings } from "./state.ts";
 
 type Phase = "listening" | "scoring" | "done" | "unreliable" | "error";
+
+/** Extra time allowed beyond the expected duration before a microphone attempt is cut off. */
+const MIC_SLACK_MS = 20_000;
 
 const pct = (x: number | undefined) => (x === undefined ? "–" : `${Math.round(x * 100)}%`);
 
@@ -21,6 +25,12 @@ export function Listener() {
   const message = useSignal("");
   const result = useSignal<Scores | undefined>(undefined);
   const beat = useSignal(0);
+  const level = useSignal(0);
+  const progress = useSignal(0);
+  const mic = settings.value.listening === "mic";
+  const placing = !!run.placement;
+  const active = useRef<Capture | undefined>(undefined);
+  const finishNow = () => active.current?.stop();
   const abort = useSignal<AbortController | undefined>(undefined);
   const { spec } = run.choice;
 
@@ -29,47 +39,89 @@ export function Listener() {
     playing.value = false;
     result.value = undefined;
     beat.value = 0;
-    const keyboard = settings.value.keyboardSize;
-    const expected = expectedSteps(spec, keyboard).reduce((n, s) => n + s.pitches.length, 0);
-    const recorder = new NoteRecorder();
-    let stop: (() => void) | undefined;
-    let timer: ReturnType<typeof setInterval> | undefined;
+    progress.value = 0;
+    const s = settings.value;
+    const keyboard = s.keyboardSize;
+    const source = s.listening === "mic" ? "mic" : "midi";
     let cancelled = false;
+    let cleanup: (() => void) | undefined;
 
-    const finish = async () => {
-      clearInterval(timer);
-      stop?.();
-      phase.value = "scoring";
-      const notes = recorder.finish(performance.now());
-      const scored = scoreAttempt(spec, keyboard, notes, "midi");
+    const score = async (notes: PlayedNote[], blob?: Blob) => {
+      if (cancelled) return;
+      const scored = scoreAttempt(spec, keyboard, notes, source);
       if ("unreliable" in scored) {
         message.value = scored.unreliable;
         phase.value = "unreliable";
         return;
       }
       result.value = scored.scores;
-      await recordScored("midi", notes, scored.scores);
+      const attempt = await recordScored(source, notes, scored.scores);
+      if (blob) await keepRecording(attempt.id, blob);
       phase.value = "done";
     };
+    const fail = (e: Error) => {
+      if (cancelled) return;
+      message.value = e.message;
+      phase.value = "error";
+    };
 
-    recordMidi(settings.value.midiInputId, recorder).then(
-      (unsubscribe) => {
+    if (source === "midi") {
+      const expected = expectedSteps(spec, keyboard).reduce((n, st) => n + st.pitches.length, 0);
+      const recorder = new NoteRecorder();
+      let stop: (() => void) | undefined;
+      let timer: ReturnType<typeof setInterval> | undefined;
+      const finish = () => {
+        clearInterval(timer);
+        stop?.();
+        phase.value = "scoring";
+        void score(recorder.finish(performance.now()));
+      };
+      recordMidi(s.midiInputId, recorder).then((unsubscribe) => {
         if (cancelled) return unsubscribe();
         stop = unsubscribe;
         timer = setInterval(() => {
           if (recorder.started) playing.value = true;
-          if (isComplete(recorder, expected, performance.now())) void finish();
+          if (isComplete(recorder, expected, performance.now())) finish();
         }, 100);
-      },
-      (e: Error) => {
-        message.value = e.message;
-        phase.value = "error";
-      },
-    );
+      }, fail);
+      cleanup = () => {
+        clearInterval(timer);
+        stop?.();
+      };
+    } else {
+      let cap: Capture | undefined;
+      let timer: ReturnType<typeof setInterval> | undefined;
+      sharedMic().then((stream) => {
+        if (cancelled) return;
+        cap = capture(stream, {
+          noiseRms: s.micCalibration?.noiseRms,
+          maxMs: expectedDurationMs(spec, keyboard) * 2 + MIC_SLACK_MS,
+          gated: true,
+          keep: s.keepRecordings > 0,
+        });
+        active.current = cap;
+        cap.onLevel = (rms) => (level.value = rms);
+        timer = setInterval(() => {
+          if (cap?.started) playing.value = true;
+        }, 100);
+        cap.done
+          .then(async (rec) => {
+            clearInterval(timer);
+            if (cancelled) return;
+            phase.value = "scoring";
+            const notes = await transcribe(rec, s.micCalibration, (p) => (progress.value = p));
+            await score(notes, rec.blob);
+          })
+          .catch(fail);
+      }, fail);
+      cleanup = () => {
+        clearInterval(timer);
+        cap?.stop();
+      };
+    }
     return () => {
       cancelled = true;
-      clearInterval(timer);
-      stop?.();
+      cleanup?.();
     };
   }, [run.shownAt]);
 
@@ -80,7 +132,8 @@ export function Listener() {
     await countIn(
       spec.tempo.bpm,
       settings.value.countInBeats,
-      settings.value.audibleClick,
+      // With the microphone, an audible click would be recorded too.
+      settings.value.audibleClick && !mic,
       (b) => (beat.value = b),
       controller.signal,
     );
@@ -95,6 +148,15 @@ export function Listener() {
           <p class="listen-status">
             {playing.value ? "Listening…" : "Play the scale whenever you are ready."}
           </p>
+          {mic && (
+            <meter
+              class="level"
+              aria-label="Input level"
+              min={0}
+              max={1}
+              value={Math.min(1, Math.sqrt(level.value) * 2.5)}
+            />
+          )}
           <div class="beats" aria-hidden="true">
             {Array.from({ length: settings.value.countInBeats }, (_, i) => (
               <span key={i} class={beat.value === i + 1 ? "beat on" : "beat"} />
@@ -104,20 +166,29 @@ export function Listener() {
             <button type="button" class="ghost" onClick={startCountIn}>
               Count me in
             </button>
-            <button type="button" class="ghost" onClick={next}>
-              Skip
+            {mic && playing.value && (
+              <button type="button" class="ghost" onClick={finishNow}>
+                I've finished
+              </button>
+            )}
+            <button type="button" class="ghost" onClick={skip}>
+              {placing ? "Too hard, skip" : "Skip"}
             </button>
           </div>
         </>
       )}
-      {phase.value === "scoring" && <p class="listen-status">Scoring…</p>}
+      {phase.value === "scoring" && (
+        <p class="listen-status">
+          {mic ? `Listening back… ${Math.round(progress.value * 100)}%` : "Scoring…"}
+        </p>
+      )}
       {phase.value === "unreliable" && (
         <>
           <p class="listen-status warn">Not scoring. {message.value}</p>
           <p class="note">This attempt is not saved and does not affect your schedule.</p>
           <div class="row">
             <button type="button" onClick={next}>
-              Next
+              {placing ? "Try again" : "Next"}
             </button>
             <button type="button" class="ghost" onClick={endSession}>
               End session
@@ -169,8 +240,15 @@ export function Listener() {
               </div>
             )}
           </dl>
-          {!s.success && (
+          {!s.success && !placing && (
             <p class="note">It will come back a little easier later in the session.</p>
+          )}
+          {placing && (
+            <p class="note">
+              {s.success
+                ? "Next, something a little harder."
+                : "That's useful: it shows your edge."}
+            </p>
           )}
           <div class="row">
             <button type="button" onClick={next}>

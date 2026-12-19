@@ -17,7 +17,12 @@
     "noImplicitOverride": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": ["bun"]
+    "types": ["bun"],
+    // tfjs relies on side-effect imports that tree-shaking drops (its browser platform and
+    // kernel registrations), so bundle its prebuilt single-file ES build instead.
+    "paths": {
+      "@tensorflow/tfjs": ["./node_modules/@tensorflow/tfjs/dist/tf.fesm.min.js"]
+    }
   },
   "include": ["src", "scripts", "tests"]
 }

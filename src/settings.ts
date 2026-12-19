@@ -43,10 +43,21 @@ export type Listening = "off" | "midi" | "mic";
 
 /** Maps microphone amplitude to MIDI-like velocity for one room and microphone. */
 export interface MicCalibration {
-  /** Amplitudes measured for a soft and a loud note. */
+  /** Input level (RMS) of the quiet room. */
+  noiseRms: number;
+  /** Transcription amplitudes measured for a soft and a loud note. */
   softAmplitude: number;
   loudAmplitude: number;
+  /** Peak input levels for the soft and loud notes. */
+  softRms: number;
+  loudRms: number;
   calibratedAt: number;
+}
+
+/** A named set of session options the player can reload. */
+export interface Preset {
+  name: string;
+  config: SessionConfig;
 }
 
 export const ORDERS = ["random", "fifths", "fourths"] as const;
@@ -118,6 +129,10 @@ export interface Settings {
   placement: { status: PlacementStatus; sessionId?: string; declared?: ExerciseSpec };
   micCalibration?: MicCalibration;
   midiInputId?: string;
+  /** Saved session options. */
+  presets: Preset[];
+  /** How many recent microphone recordings to keep for rescoring; 0 keeps none. */
+  keepRecordings: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -147,6 +162,8 @@ export const DEFAULT_SETTINGS: Settings = {
   audibleClick: false,
   countInBeats: 4,
   placement: { status: "pending" },
+  presets: [],
+  keepRecordings: 0,
 };
 
 /** Fills in any fields missing from stored settings, e.g. after an upgrade. */

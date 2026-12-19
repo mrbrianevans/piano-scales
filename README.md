@@ -258,6 +258,20 @@ settings:  { keyboardSize, circleCursors, presets, overhead, ... }
 3. **Ability model and selection.** Skill model, placement, quota-based variations, difficulty targets, FSRS-style memory weight, failure handling.
 4. **Polish.** Calibration UX, audio retention, presets, recalibration.
 
+## Development
+
+Needs [Bun](https://bun.sh).
+
+```bash
+bun install
+bun run dev       # dev server with hot reload on :3000
+bun run verify    # type check, format check and tests
+bun run build     # production build into dist/
+bun run preview   # serve dist/ as static hosting would
+```
+
+Pushing to `master` builds and deploys to GitHub Pages.
+
 ## Licence
 
 MIT

@@ -20,8 +20,17 @@ import {
 import { PITCH_CLASSES, spelledName } from "../music/notes.ts";
 import { SCALE_TYPES, SCALE_TYPE_LABELS, tonicSpelling } from "../music/scales.ts";
 import { MINOR_FORMS, POOLS, POOL_LABELS, type ScaleRef, type Settings } from "../settings.ts";
+import { describeSpec } from "../exercise/describe.ts";
 import { keyName } from "./labels.ts";
-import { settings, updateSettings } from "./state.ts";
+import { recalibrate } from "./session.ts";
+import { settings, updateSettings, view } from "./state.ts";
+
+const PLACEMENT_TEXT: Record<Settings["placement"]["status"], string> = {
+  pending: "Not found yet. You'll be offered a short probe on the Practise tab.",
+  running: "Being found now.",
+  done: "Found by a placement probe, and refined by every scored attempt since.",
+  skipped: "You chose a starting point; scored attempts correct it.",
+};
 
 interface GroupProps<T extends string | number> {
   legend: string;
@@ -257,6 +266,72 @@ export function SettingsView() {
             <option value="parallel">Parallel minors (same tonic)</option>
           </select>
         </label>
+      </section>
+
+      <section class="card">
+        <h2>Listening</h2>
+        <label class="field">
+          <span>Count-in beats</span>
+          <input
+            type="number"
+            min={0}
+            max={8}
+            value={s.countInBeats}
+            onChange={(e) =>
+              save({
+                countInBeats: Math.min(
+                  8,
+                  Math.max(0, Math.round(Number((e.currentTarget as HTMLInputElement).value) || 0)),
+                ),
+              })
+            }
+          />
+        </label>
+        <label class="toggle">
+          <input
+            type="checkbox"
+            checked={s.audibleClick}
+            onChange={(e) => save({ audibleClick: (e.currentTarget as HTMLInputElement).checked })}
+          />
+          Audible count-in click (MIDI only; with the microphone the count-in is always silent)
+        </label>
+        <label class="field">
+          <span>Keep microphone recordings</span>
+          <select
+            value={s.keepRecordings}
+            onChange={(e) =>
+              save({ keepRecordings: Number((e.currentTarget as HTMLSelectElement).value) })
+            }
+          >
+            <option value={0}>None (notes only)</option>
+            <option value={10}>Last 10 attempts</option>
+            <option value={50}>Last 50 attempts</option>
+            <option value={200}>Last 200 attempts</option>
+          </select>
+        </label>
+        <p class="note">
+          Recordings stay on this device (about 100 KB each). You can listen back to them in
+          History, and a better listening model can transcribe them again later. Without them, only
+          the transcribed notes are kept.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Your level</h2>
+        <p>{PLACEMENT_TEXT[s.placement.status]}</p>
+        {s.placement.declared && (
+          <p class="note">Starting point: {describeSpec(s.placement.declared)}</p>
+        )}
+        <button
+          type="button"
+          class="ghost"
+          onClick={async () => {
+            await recalibrate();
+            view.value = "practise";
+          }}
+        >
+          Find my level again
+        </button>
       </section>
     </>
   );

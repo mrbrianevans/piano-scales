@@ -6,6 +6,8 @@ const root = join(import.meta.dir, "..");
 /** Directories copied verbatim into the build, keyed by their URL prefix. */
 export const staticDirs: Record<string, string> = {
   "/icons/": join(root, "public", "icons"),
+  // The microphone transcription model, fetched on first use and cached for offline use.
+  "/model/": join(root, "node_modules", "@spotify", "basic-pitch", "model"),
 };
 
 export async function staticFile(pathname: string): Promise<Response | undefined> {

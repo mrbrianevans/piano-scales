@@ -66,6 +66,13 @@ export interface SessionRecord {
   cursorEnd?: number;
 }
 
+/** Compressed audio of a microphone attempt, kept (opt-in) so it can be transcribed again. */
+export interface RecordingRow {
+  attemptId: string;
+  createdAt: number;
+  blob: Blob;
+}
+
 /**
  * One row of the abilities cache: the global ability (component "ability") or one
  * component's personal offset. Rebuildable from attempts at any time.
@@ -100,6 +107,11 @@ export interface Repository {
   getCacheMeta(): Promise<CacheMeta | undefined>;
   /** Replaces the abilities and memory caches together with their meta. */
   replaceCache(abilities: AbilityRow[], memory: MemoryItem[], meta: CacheMeta): Promise<void>;
+  saveRecording(recording: RecordingRow): Promise<void>;
+  getRecording(attemptId: string): Promise<RecordingRow | undefined>;
+  /** Attempt ids with a kept recording, oldest first. */
+  recordingIds(): Promise<string[]>;
+  deleteRecordings(attemptIds: string[]): Promise<void>;
   getSettings(): Promise<Partial<Settings> | undefined>;
   saveSettings(settings: Settings): Promise<void>;
 }
