@@ -6,6 +6,7 @@
 import type { PitchClass } from "../music/notes.ts";
 import { type Random, pickWeighted } from "../random.ts";
 import {
+  MINOR_FORMS,
   type MinorForm,
   type Order,
   type ScaleRef,
@@ -103,7 +104,7 @@ export function circleDeck(
     const major = circle[(start + i) % circle.length]!;
     if (has(major, "major")) scales.push({ tonic: major, scaleType: "major" });
     const minor = (settings.minorMode === "relative" ? (major + 9) % 12 : major) as PitchClass;
-    const forms = settings.minorForms.filter((f: MinorForm) => has(minor, f));
+    const forms = MINOR_FORMS.filter((f: MinorForm) => has(minor, f));
     if (forms.length) {
       const form = pickWeighted(forms, (f) => neglectWeight(days.get(`${minor}:${f}`)), rng);
       scales.push({ tonic: minor, scaleType: form });

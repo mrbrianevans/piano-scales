@@ -91,15 +91,18 @@ describe("deck", () => {
   test("short sessions favour neglected keys", () => {
     const pool = scalePool(DEFAULT_SETTINGS);
     const recent = pool
-      .slice(0, 40)
+      .slice(0, 12)
       .map((s, i) => attempt({ ...floorSpec(50), ...s }, true, NOW - 3600_000 - i));
     const picked = neglectOrder(pool, recent, NOW, seeded(1), 10);
-    const neglected = picked.filter((s) => !pool.slice(0, 40).includes(s)).length;
+    const neglected = picked.filter((s) => !pool.slice(0, 12).includes(s)).length;
     expect(neglected).toBeGreaterThanOrEqual(8);
   });
 
   test("circle of fifths follows the circle from the cursor", () => {
-    const settings = { ...DEFAULT_SETTINGS, pool: "majors" as const };
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      session: { ...DEFAULT_SESSION, scaleTypes: ["major" as const] },
+    };
     const deck = circleDeck(settings, "fifths", 2, 5, [], NOW, seeded(1));
     expect(deck.scales.map((s) => s.tonic)).toEqual(CIRCLE_OF_FIFTHS.slice(2, 7));
     expect(deck.offsets).toEqual([0, 1, 2, 3, 4]);

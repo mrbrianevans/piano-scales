@@ -19,7 +19,7 @@ import {
 } from "../exercise/spec.ts";
 import { PITCH_CLASSES, spelledName } from "../music/notes.ts";
 import { SCALE_TYPES, SCALE_TYPE_LABELS, tonicSpelling } from "../music/scales.ts";
-import { MINOR_FORMS, POOLS, POOL_LABELS, type ScaleRef, type Settings } from "../settings.ts";
+import { POOLS, POOL_LABELS, type ScaleRef, type Settings } from "../settings.ts";
 import { describeSpec } from "../exercise/describe.ts";
 import { keyName } from "./labels.ts";
 import { recalibrate } from "./session.ts";
@@ -141,27 +141,7 @@ export function SettingsView() {
               label={keyName}
               onChange={(enabledKeys) => save({ enabledKeys })}
             />
-            {s.pool !== "majors" && (
-              <CheckboxGroup
-                legend="Minor forms"
-                options={MINOR_FORMS}
-                selected={s.minorForms}
-                label={(t) => SCALE_TYPE_LABELS[t]}
-                onChange={(minorForms) => save({ minorForms })}
-              />
-            )}
-            {s.pool === "mixed" && (
-              <label class="toggle">
-                <input
-                  type="checkbox"
-                  checked={s.includeChromatic}
-                  onChange={(e) =>
-                    save({ includeChromatic: (e.currentTarget as HTMLInputElement).checked })
-                  }
-                />
-                Include chromatic scales
-              </label>
-            )}
+            <p class="note">Which scale types to practise is chosen when starting a session.</p>
           </>
         )}
       </section>

@@ -18,6 +18,8 @@ export function effectiveSettings(settings: Settings, config: SessionConfig): Se
   }
   return {
     ...settings,
+    // The session's own choices, such as its scale types, decide the pool.
+    session: config,
     enabledKeys: keys,
     articulations: settings.articulations.filter((a) => !(limits.noStaccato && a === "staccato")),
     rhythms: settings.rhythms.filter((r) => !(limits.noSwing && r === "swung")),

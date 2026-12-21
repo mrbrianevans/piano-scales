@@ -2,24 +2,58 @@ import { describe, expect, test } from "bun:test";
 import { randomExercise, validShape } from "../src/exercise/generator.ts";
 import { evaluateRules } from "../src/exercise/rules.ts";
 import { seeded } from "../src/random.ts";
-import { DEFAULT_SETTINGS, type Settings, scalePool } from "../src/settings.ts";
+import type { ScaleType } from "../src/music/scales.ts";
+import { effectiveSettings } from "../src/scheduler/constraints.ts";
+import {
+  DEFAULT_SESSION,
+  DEFAULT_SETTINGS,
+  type Settings,
+  scalePool,
+  withDefaults,
+} from "../src/settings.ts";
 
 describe("scale pools", () => {
-  test("majors pool has twelve majors", () => {
-    const pool = scalePool({ ...DEFAULT_SETTINGS, pool: "majors" });
-    expect(pool).toHaveLength(12);
-    expect(pool.every((s) => s.scaleType === "major")).toBe(true);
+  const withTypes = (scaleTypes: ScaleType[], extra: Partial<Settings> = {}): Settings => ({
+    ...DEFAULT_SETTINGS,
+    ...extra,
+    session: { ...DEFAULT_SESSION, scaleTypes },
   });
 
-  test("minors pool uses the chosen minor forms", () => {
-    const pool = scalePool({ ...DEFAULT_SETTINGS, pool: "minors", minorForms: ["harmonicMinor"] });
-    expect(new Set(pool.map((s) => s.scaleType))).toEqual(new Set(["harmonicMinor"]));
+  test("defaults to majors and natural minors in every key", () => {
+    const pool = scalePool(DEFAULT_SETTINGS);
+    expect(pool).toHaveLength(24);
+    expect(new Set(pool.map((s) => s.scaleType))).toEqual(new Set(["major", "naturalMinor"]));
   });
 
-  test("mixed pool respects enabled keys and chromatic", () => {
-    const pool = scalePool({ ...DEFAULT_SETTINGS, enabledKeys: [0, 7], includeChromatic: false });
+  test("uses the session's chosen scale types", () => {
+    const pool = scalePool(withTypes(["harmonicMinor", "melodicMinor"]));
+    expect(new Set(pool.map((s) => s.scaleType))).toEqual(
+      new Set(["harmonicMinor", "melodicMinor"]),
+    );
+  });
+
+  test("respects enabled keys", () => {
+    const pool = scalePool(withTypes(["major", "chromatic"], { enabledKeys: [0, 7] }));
+    expect(pool).toHaveLength(4);
     expect(pool.every((s) => s.tonic === 0 || s.tonic === 7)).toBe(true);
-    expect(pool.some((s) => s.scaleType === "chromatic")).toBe(false);
+  });
+
+  test("a session's limits apply its own scale types", () => {
+    const config = { ...DEFAULT_SESSION, scaleTypes: ["melodicMinor" as const] };
+    const pool = scalePool(effectiveSettings(DEFAULT_SETTINGS, config));
+    expect(pool.every((s) => s.scaleType === "melodicMinor")).toBe(true);
+  });
+
+  test("old settings and presets get the new defaults", () => {
+    const old = withDefaults({
+      pool: "mixed",
+      session: { length: { mode: "scales", value: 5 } },
+      presets: [{ name: "x", config: { order: "fifths" } }],
+    } as unknown as Partial<Settings>);
+    expect(old.pool).toBe("types");
+    expect(old.session.scaleTypes).toEqual(["major", "naturalMinor"]);
+    expect(old.session.length.value).toBe(5);
+    expect(old.presets[0]!.config.scaleTypes).toEqual(["major", "naturalMinor"]);
   });
 
   test("curated pool is used as given", () => {

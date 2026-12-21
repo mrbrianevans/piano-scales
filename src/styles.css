@@ -587,3 +587,7 @@ audio.playback {
   max-width: 22rem;
   margin-top: 0.4rem;
 }
+
+.capitalize::first-letter {
+  text-transform: uppercase;
+}

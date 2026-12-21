@@ -6,12 +6,14 @@ import { DYNAMICS, HANDS, OCTAVES } from "../exercise/spec.ts";
 import { PITCH_CLASSES, type PitchClass } from "../music/notes.ts";
 import { CIRCLE_OF_FIFTHS, CIRCLE_OF_FOURTHS } from "../scheduler/deck.ts";
 import { STAGE_LABELS, remainingEstimate } from "../scheduler/placement.ts";
+import { SCALE_TYPES, SCALE_TYPE_LABELS } from "../music/scales.ts";
 import {
   KEY_SELECTIONS,
   type Limits,
   ORDERS,
   type Order,
   type SessionConfig,
+  withSessionDefaults,
 } from "../settings.ts";
 import { ExerciseCard } from "./ExerciseCard.tsx";
 import { Listener } from "./Listener.tsx";
@@ -71,7 +73,11 @@ function StartScreen() {
           <div class="chips">
             {presets.map((p) => (
               <span key={p.name} class="preset">
-                <button type="button" class="ghost small" onClick={() => (config.value = p.config)}>
+                <button
+                  type="button"
+                  class="ghost small"
+                  onClick={() => (config.value = withSessionDefaults(p.config))}
+                >
                   {p.name}
                 </button>
                 <button
@@ -89,6 +95,36 @@ function StartScreen() {
             </button>
           </div>
         </fieldset>
+        <fieldset class="group">
+          <legend>Scales</legend>
+          {settings.value.pool === "curated" ? (
+            <p class="note">
+              Using your curated list of scales. Change it, or go back to choosing scale types, in
+              Settings.
+            </p>
+          ) : (
+            <div class="chips">
+              {SCALE_TYPES.map((t) => (
+                <label key={t} class="chip">
+                  <input
+                    type="checkbox"
+                    checked={c.scaleTypes.includes(t)}
+                    onChange={(e) => {
+                      const on = (e.currentTarget as HTMLInputElement).checked;
+                      const next = on ? [...c.scaleTypes, t] : c.scaleTypes.filter((x) => x !== t);
+                      // At least one type must stay selected.
+                      if (next.length)
+                        set({ scaleTypes: SCALE_TYPES.filter((x) => next.includes(x)) });
+                      else (e.currentTarget as HTMLInputElement).checked = true;
+                    }}
+                  />
+                  <span class="capitalize">{SCALE_TYPE_LABELS[t]}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+
         <fieldset class="group">
           <legend>Length</legend>
           <div class="row">

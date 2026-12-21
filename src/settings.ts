@@ -16,7 +16,7 @@ import {
   type ExerciseSpec,
 } from "./exercise/spec.ts";
 import { PITCH_CLASSES, type PitchClass } from "./music/notes.ts";
-import type { ScaleType } from "./music/scales.ts";
+import { SCALE_TYPES, type ScaleType } from "./music/scales.ts";
 
 /** A scale is a starting note plus a scale type. */
 export interface ScaleRef {
@@ -24,14 +24,15 @@ export interface ScaleRef {
   scaleType: ScaleType;
 }
 
-/** Selection pools are what the player chooses from, not scale types themselves. */
-export const POOLS = ["majors", "minors", "mixed", "curated"] as const;
+/**
+ * Where a session's scales come from: the chosen scale types in every enabled key, or a
+ * hand-picked list of scales.
+ */
+export const POOLS = ["types", "curated"] as const;
 export type Pool = (typeof POOLS)[number];
 
 export const POOL_LABELS: Record<Pool, string> = {
-  majors: "All majors",
-  minors: "All minors",
-  mixed: "Mixed",
+  types: "Chosen scale types, in every enabled key",
   curated: "Curated list",
 };
 
@@ -77,6 +78,8 @@ export interface Limits {
 }
 
 export interface SessionConfig {
+  /** Scale types to practise, chosen per session; ignored with a curated list. */
+  scaleTypes: ScaleType[];
   length: { mode: "minutes" | "scales"; value: number };
   order: Order;
   /** Start of a circle order; when absent, the saved cursor is used. */
@@ -89,6 +92,7 @@ export interface SessionConfig {
 }
 
 export const DEFAULT_SESSION: SessionConfig = {
+  scaleTypes: ["major", "naturalMinor"],
   length: { mode: "minutes", value: 10 },
   order: "random",
   keys: "all",
@@ -102,9 +106,7 @@ export type PlacementStatus = "pending" | "running" | "done" | "skipped";
 export interface Settings {
   keyboardSize: KeyboardSize;
   pool: Pool;
-  minorForms: MinorForm[];
-  includeChromatic: boolean;
-  /** Tonics allowed in the majors, minors and mixed pools. */
+  /** Tonics allowed when practising by scale type. */
   enabledKeys: PitchClass[];
   curated: ScaleRef[];
   octaves: Octaves[];
@@ -137,9 +139,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   keyboardSize: 88,
-  pool: "mixed",
-  minorForms: ["harmonicMinor", "melodicMinor"],
-  includeChromatic: true,
+  pool: "types",
   enabledKeys: [...PITCH_CLASSES],
   curated: [
     { tonic: 0, scaleType: "major" },
@@ -171,22 +171,29 @@ export function withDefaults(stored: Partial<Settings> | undefined): Settings {
   const merged = { ...DEFAULT_SETTINGS, ...stored };
   return {
     ...merged,
-    session: {
-      ...DEFAULT_SESSION,
-      ...stored?.session,
-      limits: { ...DEFAULT_SESSION.limits, ...stored?.session?.limits },
-    },
+    // Older versions had majors, minors and mixed pools; scale types are now per session.
+    pool: POOLS.includes(merged.pool) ? merged.pool : "types",
+    session: withSessionDefaults(stored?.session),
     cursors: { ...DEFAULT_SETTINGS.cursors, ...stored?.cursors },
     placement: { ...DEFAULT_SETTINGS.placement, ...stored?.placement },
+    presets: (stored?.presets ?? []).map((p) => ({ ...p, config: withSessionDefaults(p.config) })),
   };
+}
+
+/** Fills in session options added since a session config or preset was saved. */
+export function withSessionDefaults(config: Partial<SessionConfig> | undefined): SessionConfig {
+  const merged = {
+    ...DEFAULT_SESSION,
+    ...config,
+    limits: { ...DEFAULT_SESSION.limits, ...config?.limits },
+  };
+  if (!merged.scaleTypes.length) merged.scaleTypes = DEFAULT_SESSION.scaleTypes;
+  return merged;
 }
 
 /** The scales the player has chosen to practise from. */
 export function scalePool(settings: Settings): ScaleRef[] {
   if (settings.pool === "curated") return settings.curated;
-  const types: ScaleType[] = [];
-  if (settings.pool !== "minors") types.push("major");
-  if (settings.pool !== "majors") types.push(...settings.minorForms);
-  if (settings.pool === "mixed" && settings.includeChromatic) types.push("chromatic");
+  const types = SCALE_TYPES.filter((t) => settings.session.scaleTypes.includes(t));
   return types.flatMap((scaleType) => settings.enabledKeys.map((tonic) => ({ tonic, scaleType })));
 }
